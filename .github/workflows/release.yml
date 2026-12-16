@@ -1,0 +1,90 @@
+name: Release Cross-Platform Installers
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Fetch Mihomo core
+        shell: pwsh
+        run: .\scripts\fetch-core.ps1
+      - name: Build release binary
+        run: cargo build --release
+      - name: Build Inno Setup installer
+        shell: pwsh
+        run: |
+          iscc packaging\windows\installer.iss
+          New-Item -ItemType Directory -Force -Path dist\portable\resources | Out-Null
+          Copy-Item target\release\clash-verge-gp.exe dist\portable\
+          Copy-Item resources\mihomo.exe dist\portable\resources\
+          Compress-Archive -Path dist\portable\* -DestinationPath dist\ClashVergeGP-windows-x64.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installers
+          path: |
+            dist\*.exe
+            dist\*.zip
+
+  build-macos:
+    strategy:
+      matrix:
+        include:
+          - runner: macos-14
+            arch: arm64
+          - runner: macos-13
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Package macOS .dmg
+        run: |
+          chmod +x scripts/fetch-core.sh packaging/macos/package.sh
+          ./packaging/macos/package.sh ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: dist/*.dmg
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux GUI dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev pkg-config
+      - name: Package Linux .deb and .tar.gz
+        run: |
+          chmod +x scripts/fetch-core.sh packaging/linux/package.sh
+          ./packaging/linux/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-installers
+          path: |
+            dist/*.deb
+            dist/*.tar.gz
+
+  publish:
+    needs: [build-windows, build-macos, build-linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/**/*
