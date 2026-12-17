@@ -71,7 +71,9 @@ pub fn generate_runtime_config(settings: &Settings, profile: Option<&Profile>) -
     if settings.tun_enable {
         let mut tun = Mapping::new();
         tun.insert("enable".into(), Value::from(true));
-        // Use a dedicated adapter name so we never collide with other Clash/Mihomo instances.
+        // On Windows use a dedicated adapter name to avoid colliding with other Clash clients.
+        // On macOS the kernel requires `utun[0-9]*`, so let Mihomo auto-assign the device name.
+        #[cfg(windows)]
         tun.insert("device".into(), Value::from("ClashVergeGP"));
         tun.insert("stack".into(), Value::from(settings.tun_stack.clone()));
         tun.insert("mtu".into(), Value::from(settings.tun_mtu as u64));
@@ -501,6 +503,95 @@ pub fn is_elevated() -> bool {
             .map(|s| s.trim() == "0")
             .unwrap_or(false)
     }
+}
+
+/// Check whether the current environment can create a TUN interface for `binary`.
+/// - Windows: requires running as Administrator.
+/// - macOS: either running as root, or `mihomo` binary has `root` owner + setuid bit (`+s`).
+/// - Linux: either running as root, or `mihomo` binary has `cap_net_admin`.
+pub fn can_use_tun(binary: &Path) -> bool {
+    if is_elevated() {
+        return true;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if let Ok(meta) = std::fs::metadata(binary) {
+            return meta.uid() == 0 && (meta.mode() & 0o4000) != 0;
+        }
+        false
+    }
+    #[cfg(target_os = "linux")]
+    {
+        Command::new("getcap")
+            .arg(binary)
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .map(|s| s.contains("cap_net_admin"))
+            .unwrap_or(false)
+    }
+    #[cfg(windows)]
+    {
+        let _ = binary;
+        false
+    }
+}
+
+/// Grant TUN privileges to the core binary on macOS (via native AppleScript admin prompt,
+/// setting `chown root:admin` + `chmod +sx`) or Linux (via `pkexec setcap`).
+/// On macOS, copies a bundled core into `app_home/core/mihomo` first so the `.app` bundle
+/// remains untouched.
+#[cfg(target_os = "macos")]
+pub fn grant_tun_privilege(binary: &Path) -> Result<()> {
+    let target = paths::default_core_binary();
+    if binary != target {
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::copy(binary, &target).context("复制内核到用户目录失败")?;
+    }
+    let path_str = target.display().to_string().replace('\\', "\\\\").replace('"', "\\\"");
+    let script = format!(
+        "do shell script \"chown root:admin \\\"{path_str}\\\" && chmod +sx \\\"{path_str}\\\"\" with administrator privileges"
+    );
+    let output = Command::new("osascript")
+        .arg("-e")
+        .arg(&script)
+        .output()
+        .context("调用 macOS 管理员授权失败")?;
+    if !output.status.success() {
+        let err = String::from_utf8_lossy(&output.stderr);
+        bail!("未获得管理员授权: {}", err.trim());
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+pub fn grant_tun_privilege(binary: &Path) -> Result<()> {
+    let target = paths::default_core_binary();
+    if binary != target {
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::copy(binary, &target).context("复制内核到用户目录失败")?;
+    }
+    let output = Command::new("pkexec")
+        .args(["setcap", "cap_net_admin,cap_net_bind_service=+ep"])
+        .arg(&target)
+        .output()
+        .context("调用 pkexec 授权失败")?;
+    if !output.status.success() {
+        let err = String::from_utf8_lossy(&output.stderr);
+        bail!("未获得授权: {}", err.trim());
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+#[allow(dead_code)]
+pub fn grant_tun_privilege(_binary: &Path) -> Result<()> {
+    relaunch_as_admin()
 }
 
 /// Relaunch the current executable with elevated (Administrator) privileges.

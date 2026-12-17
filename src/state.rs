@@ -76,7 +76,7 @@ impl AppState {
         let profiles = Profiles::load();
         let core_version = mihomo::core_version(&settings.core_binary()).ok();
         let auto_launch_enabled = autostart::is_enabled();
-        let is_elevated = mihomo::is_elevated();
+        let is_elevated = mihomo::can_use_tun(&settings.core_binary());
         let mut settings_dirty = false;
         if settings.mode != ProxyMode::Rule {
             settings.mode = ProxyMode::Rule;
@@ -1402,45 +1402,83 @@ impl AppState {
 
     pub fn toggle_tun(&mut self, enable: bool, window: &mut Window, cx: &mut Context<Self>) {
         if enable && !self.is_elevated {
-            // Persist `tun_enable = true` and trigger UAC elevation on Windows so
-            // the elevated instance immediately starts Mihomo with the Wintun adapter.
-            let was_running = self.core_running;
-            self.settings.tun_enable = true;
-            let _ = self.settings.save();
-            self.stop_streams();
-            self.core_running = false;
-            cx.notify();
+            #[cfg(windows)]
+            {
+                // Persist `tun_enable = true` and trigger UAC elevation on Windows so
+                // the elevated instance immediately starts Mihomo with the Wintun adapter.
+                let was_running = self.core_running;
+                self.settings.tun_enable = true;
+                let _ = self.settings.save();
+                self.stop_streams();
+                self.core_running = false;
+                cx.notify();
 
-            let core = self.core.clone();
-            cx.spawn_in(window, async move |this, cx| {
-                let res = cx
-                    .background_spawn(async move {
-                        core.stop();
-                        mihomo::relaunch_as_admin()
-                    })
-                    .await;
-                match res {
-                    Ok(()) => {
-                        let _ = cx.update(|_, cx| cx.quit());
+                let core = self.core.clone();
+                cx.spawn_in(window, async move |this, cx| {
+                    let res = cx
+                        .background_spawn(async move {
+                            core.stop();
+                            mihomo::relaunch_as_admin()
+                        })
+                        .await;
+                    match res {
+                        Ok(()) => {
+                            let _ = cx.update(|_, cx| cx.quit());
+                        }
+                        Err(err) => {
+                            let _ = this.update_in(cx, |s, window, cx| {
+                                s.settings.tun_enable = false;
+                                let _ = s.settings.save();
+                                window.push_notification(
+                                    Notification::warning(format!("未开启 TUN：{err:#}")),
+                                    cx,
+                                );
+                                if was_running {
+                                    s.start_core(window, cx);
+                                }
+                                cx.notify();
+                            });
+                        }
                     }
-                    Err(err) => {
-                        let _ = this.update_in(cx, |s, window, cx| {
-                            s.settings.tun_enable = false;
-                            let _ = s.settings.save();
-                            window.push_notification(
-                                Notification::warning(format!("未开启 TUN：{err:#}")),
-                                cx,
-                            );
-                            if was_running {
+                })
+                .detach();
+                return;
+            }
+
+            #[cfg(not(windows))]
+            {
+                // On macOS / Linux, grant setuid / cap_net_admin directly to the mihomo
+                // binary via the native system password dialog — no app restart needed!
+                let binary = self.settings.core_binary();
+                cx.spawn_in(window, async move |this, cx| {
+                    let res = cx
+                        .background_spawn(async move { mihomo::grant_tun_privilege(&binary) })
+                        .await;
+                    let _ = this.update_in(cx, |s, window, cx| {
+                        match res {
+                            Ok(()) => {
+                                s.is_elevated = true;
+                                s.settings.tun_enable = true;
+                                let _ = s.settings.save();
+                                window.push_notification(
+                                    Notification::success("内核已授权，正在开启 TUN 模式"),
+                                    cx,
+                                );
                                 s.start_core(window, cx);
                             }
-                            cx.notify();
-                        });
-                    }
-                }
-            })
-            .detach();
-            return;
+                            Err(err) => {
+                                window.push_notification(
+                                    Notification::warning(format!("未开启 TUN：{err:#}")),
+                                    cx,
+                                );
+                            }
+                        }
+                        cx.notify();
+                    });
+                })
+                .detach();
+                return;
+            }
         }
         self.settings.tun_enable = enable;
         let _ = self.settings.save();
