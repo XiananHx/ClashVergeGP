@@ -54,5 +54,7 @@ cat > "${BUNDLE}/Contents/Info.plist" <<EOF
 EOF
 
 rm -f "${DMG_OUT}"
+# Ad-hoc sign the app bundle (required by Apple Silicon macOS).
+codesign --force --deep --sign - "${BUNDLE}"
 hdiutil create -volname "${APP_NAME}" -srcfolder "${BUNDLE}" -ov -format UDZO "${DMG_OUT}"
 echo "Created macOS installer: ${DMG_OUT}"
