@@ -15,7 +15,7 @@ apply_mirror() {
 }
 
 OS="$(uname -s)"
-ARCH="$(uname -m)"
+ARCH="${TARGET_ARCH_OVERRIDE:-$(uname -m)}"
 
 case "$OS" in
   Darwin) TARGET_OS="darwin" ;;

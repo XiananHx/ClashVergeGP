@@ -1,25 +1,30 @@
 #!/usr/bin/env bash
 # Package Clash Verge GP for macOS (.app + .dmg) with bundled Mihomo core.
-# Usage: ./packaging/macos/package.sh [arch]  (arch defaults to uname -m)
+# Usage: ./packaging/macos/package.sh [arch] [rust_target]
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 VERSION="0.1.0"
 ARCH="${1:-$(uname -m)}"
+RUST_TARGET="${2:-}"
 APP_NAME="Clash Verge GP"
 BUNDLE="${ROOT_DIR}/dist/${APP_NAME}.app"
 DMG_OUT="${ROOT_DIR}/dist/ClashVergeGP-${VERSION}-macos-${ARCH}.dmg"
 
-if [[ ! -f "${ROOT_DIR}/resources/mihomo" ]]; then
-  "${ROOT_DIR}/scripts/fetch-core.sh"
-fi
+TARGET_ARCH_OVERRIDE="${ARCH}" "${ROOT_DIR}/scripts/fetch-core.sh"
 
-cargo build --release --manifest-path "${ROOT_DIR}/Cargo.toml"
+if [[ -n "${RUST_TARGET}" ]]; then
+  cargo build --release --target "${RUST_TARGET}" --manifest-path "${ROOT_DIR}/Cargo.toml"
+  BIN_PATH="${ROOT_DIR}/target/${RUST_TARGET}/release/clash-verge-gp"
+else
+  cargo build --release --manifest-path "${ROOT_DIR}/Cargo.toml"
+  BIN_PATH="${ROOT_DIR}/target/release/clash-verge-gp"
+fi
 
 rm -rf "${BUNDLE}"
 mkdir -p "${BUNDLE}/Contents/MacOS" "${BUNDLE}/Contents/Resources"
 
-cp "${ROOT_DIR}/target/release/clash-verge-gp" "${BUNDLE}/Contents/MacOS/clash-verge-gp"
+cp "${BIN_PATH}" "${BUNDLE}/Contents/MacOS/clash-verge-gp"
 cp "${ROOT_DIR}/resources/mihomo" "${BUNDLE}/Contents/Resources/mihomo"
 chmod +x "${BUNDLE}/Contents/MacOS/clash-verge-gp" "${BUNDLE}/Contents/Resources/mihomo"
 

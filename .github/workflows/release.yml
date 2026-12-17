@@ -39,18 +39,20 @@ jobs:
     strategy:
       matrix:
         include:
-          - runner: macos-14
-            arch: arm64
-          - runner: macos-13
-            arch: x86_64
-    runs-on: ${{ matrix.runner }}
+          - arch: arm64
+            target: aarch64-apple-darwin
+          - arch: x86_64
+            target: x86_64-apple-darwin
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
       - name: Package macOS .dmg
         run: |
           chmod +x scripts/fetch-core.sh packaging/macos/package.sh
-          ./packaging/macos/package.sh ${{ matrix.arch }}
+          ./packaging/macos/package.sh ${{ matrix.arch }} ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
           name: macos-${{ matrix.arch }}
