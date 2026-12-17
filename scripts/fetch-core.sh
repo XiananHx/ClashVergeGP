@@ -41,3 +41,12 @@ echo "Downloading ${URL} ..."
 curl -fsSL "$URL" | gunzip > "${OUT_DIR}/mihomo"
 chmod +x "${OUT_DIR}/mihomo"
 echo "Bundled Mihomo ${VERSION} -> ${OUT_DIR}/mihomo"
+
+# Bundle GeoIP / GeoSite databases so Mihomo starts cleanly offline without hitting GitHub.
+GEO_REPO="https://github.com/MetaCubeX/meta-rules-dat/releases/latest/download"
+for geo in geoip.metadb geoip.dat geosite.dat country.mmdb; do
+  if [[ ! -f "${OUT_DIR}/${geo}" ]]; then
+    echo "Downloading ${geo} ..."
+    curl -fsSL "$(apply_mirror "${GEO_REPO}/${geo}")" -o "${OUT_DIR}/${geo}"
+  fi
+done

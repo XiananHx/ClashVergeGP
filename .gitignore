@@ -2,3 +2,6 @@
 /dist
 /resources/mihomo
 /resources/mihomo.exe
+/resources/*.metadb
+/resources/*.dat
+/resources/*.mmdb

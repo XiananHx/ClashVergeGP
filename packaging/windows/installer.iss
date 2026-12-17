@@ -21,6 +21,9 @@ PrivilegesRequired=lowest
 [Files]
 Source: "..\..\target\release\clash-verge-gp.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\resources\mihomo.exe"; DestDir: "{app}\resources"; Flags: ignoreversion
+Source: "..\..\resources\*.metadb"; DestDir: "{app}\resources"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\..\resources\*.dat"; DestDir: "{app}\resources"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\..\resources\*.mmdb"; DestDir: "{app}\resources"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{group}\Clash Verge GP"; Filename: "{app}\clash-verge-gp.exe"

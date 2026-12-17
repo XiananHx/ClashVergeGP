@@ -44,7 +44,7 @@ jobs:
           iscc packaging\windows\installer.iss
           New-Item -ItemType Directory -Force -Path dist\portable\resources | Out-Null
           Copy-Item target\release\clash-verge-gp.exe dist\portable\
-          Copy-Item resources\mihomo.exe dist\portable\resources\
+          Copy-Item resources\* dist\portable\resources\ -Force
           Compress-Archive -Path dist\portable\* -DestinationPath dist\ClashVergeGP-windows-x64.zip -Force
       - uses: actions/upload-artifact@v4
         with:

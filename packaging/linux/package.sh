@@ -21,6 +21,11 @@ rm -rf "${DIST}/portable-linux"
 mkdir -p "${DIST}/portable-linux/resources"
 cp "${ROOT_DIR}/target/release/clash-verge-gp" "${DIST}/portable-linux/clash-verge-gp"
 cp "${ROOT_DIR}/resources/mihomo" "${DIST}/portable-linux/resources/mihomo"
+for geo in geoip.metadb geoip.dat geosite.dat country.mmdb; do
+  if [[ -f "${ROOT_DIR}/resources/${geo}" ]]; then
+    cp "${ROOT_DIR}/resources/${geo}" "${DIST}/portable-linux/resources/${geo}"
+  fi
+done
 chmod +x "${DIST}/portable-linux/clash-verge-gp" "${DIST}/portable-linux/resources/mihomo"
 tar -C "${DIST}/portable-linux" -czf "${TAR_OUT}" .
 echo "Created Linux archive: ${TAR_OUT}"
@@ -32,6 +37,11 @@ if command -v dpkg-deb >/dev/null 2>&1; then
 
   cp "${ROOT_DIR}/target/release/clash-verge-gp" "${STAGE}/opt/clash-verge-gp/clash-verge-gp"
   cp "${ROOT_DIR}/resources/mihomo" "${STAGE}/opt/clash-verge-gp/resources/mihomo"
+  for geo in geoip.metadb geoip.dat geosite.dat country.mmdb; do
+    if [[ -f "${ROOT_DIR}/resources/${geo}" ]]; then
+      cp "${ROOT_DIR}/resources/${geo}" "${STAGE}/opt/clash-verge-gp/resources/${geo}"
+    fi
+  done
   if [[ -f "${ROOT_DIR}/assets/app-icon.png" ]]; then
     cp "${ROOT_DIR}/assets/app-icon.png" "${STAGE}/usr/share/icons/hicolor/256x256/apps/clash-verge-gp.png"
   fi

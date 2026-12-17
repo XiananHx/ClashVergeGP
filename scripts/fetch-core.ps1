@@ -36,3 +36,14 @@ Copy-Item -Path $exe.FullName -Destination $dest -Force
 Remove-Item -Force $tmpZip
 Remove-Item -Recurse -Force $tmpExtract
 Write-Host "Bundled Mihomo $version -> $dest"
+
+# Bundle GeoIP / GeoSite databases so Mihomo starts cleanly offline without hitting GitHub.
+$GeoRepo = "https://github.com/MetaCubeX/meta-rules-dat/releases/latest/download"
+foreach ($geo in @("geoip.metadb", "geoip.dat", "geosite.dat", "country.mmdb")) {
+    $geoDest = Join-Path $outDir $geo
+    if (-not (Test-Path $geoDest)) {
+        $geoUrl = Apply-Mirror "$GeoRepo/$geo"
+        Write-Host "Downloading $geoUrl ..."
+        Invoke-WebRequest -Uri $geoUrl -OutFile $geoDest
+    }
+}

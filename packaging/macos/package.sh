@@ -27,6 +27,11 @@ mkdir -p "${BUNDLE}/Contents/MacOS" "${BUNDLE}/Contents/Resources"
 
 cp "${BIN_PATH}" "${BUNDLE}/Contents/MacOS/clash-verge-gp"
 cp "${ROOT_DIR}/resources/mihomo" "${BUNDLE}/Contents/Resources/mihomo"
+for geo in geoip.metadb geoip.dat geosite.dat country.mmdb; do
+  if [[ -f "${ROOT_DIR}/resources/${geo}" ]]; then
+    cp "${ROOT_DIR}/resources/${geo}" "${BUNDLE}/Contents/Resources/${geo}"
+  fi
+done
 chmod +x "${BUNDLE}/Contents/MacOS/clash-verge-gp" "${BUNDLE}/Contents/Resources/mihomo"
 
 # Build multi-resolution AppIcon.icns from assets/app-icon.png using macOS sips + iconutil.

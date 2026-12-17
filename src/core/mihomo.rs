@@ -455,11 +455,11 @@ pub fn download_core(mirror: &str, target: &Path) -> Result<String> {
 
 const META_RULES_DAT: &str = "https://github.com/MetaCubeX/meta-rules-dat/releases/latest/download";
 
-/// Download GeoIP / GeoSite / Country.mmdb directly into app_home when core is stopped.
+/// Download GeoIP / GeoSite / Country.mmdb / geoip.metadb directly into app_home when core is stopped.
 pub fn download_geo_databases(mirror: &str) -> Result<()> {
     let dir = paths::app_home();
     std::fs::create_dir_all(&dir)?;
-    for file in ["geoip.dat", "geosite.dat", "country.mmdb"] {
+    for file in ["geoip.metadb", "geoip.dat", "geosite.dat", "country.mmdb"] {
         let url = with_mirror(mirror, &format!("{META_RULES_DAT}/{file}"));
         let mut bytes = Vec::new();
         http_agent()
@@ -539,7 +539,13 @@ pub fn relaunch_as_admin() -> Result<()> {
 pub fn geo_files_status() -> String {
     let dir = paths::app_home();
     let mut parts = Vec::new();
-    for file in ["geoip.dat", "geosite.dat", "country.mmdb", "GeoLite2-ASN.mmdb"] {
+    for file in [
+        "geoip.metadb",
+        "geoip.dat",
+        "geosite.dat",
+        "country.mmdb",
+        "GeoLite2-ASN.mmdb",
+    ] {
         if let Ok(meta) = std::fs::metadata(dir.join(file)) {
             parts.push(format!("{file} ({})", super::format_bytes(meta.len())));
         }
