@@ -28,10 +28,13 @@ echo "Created Linux archive: ${TAR_OUT}"
 # 2. Debian .deb package
 if command -v dpkg-deb >/dev/null 2>&1; then
   rm -rf "${STAGE}"
-  mkdir -p "${STAGE}/DEBIAN" "${STAGE}/opt/clash-verge-gp/resources" "${STAGE}/usr/bin" "${STAGE}/usr/share/applications"
+  mkdir -p "${STAGE}/DEBIAN" "${STAGE}/opt/clash-verge-gp/resources" "${STAGE}/usr/bin" "${STAGE}/usr/share/applications" "${STAGE}/usr/share/icons/hicolor/256x256/apps"
 
   cp "${ROOT_DIR}/target/release/clash-verge-gp" "${STAGE}/opt/clash-verge-gp/clash-verge-gp"
   cp "${ROOT_DIR}/resources/mihomo" "${STAGE}/opt/clash-verge-gp/resources/mihomo"
+  if [[ -f "${ROOT_DIR}/assets/app-icon.png" ]]; then
+    cp "${ROOT_DIR}/assets/app-icon.png" "${STAGE}/usr/share/icons/hicolor/256x256/apps/clash-verge-gp.png"
+  fi
   chmod +x "${STAGE}/opt/clash-verge-gp/clash-verge-gp" "${STAGE}/opt/clash-verge-gp/resources/mihomo"
   ln -sf /opt/clash-verge-gp/clash-verge-gp "${STAGE}/usr/bin/clash-verge-gp"
 
@@ -50,6 +53,7 @@ EOF
 Name=Clash Verge GP
 Comment=Clash (Mihomo) GUI Client
 Exec=/opt/clash-verge-gp/clash-verge-gp
+Icon=clash-verge-gp
 Terminal=false
 Type=Application
 Categories=Network;
